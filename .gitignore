@@ -15,3 +15,8 @@ Thumbs.db
 # Sensitive files
 CiscoCredentials.txt
 custom_scripts/
+
+# Unredacted config exports / local credentials
+*.local.cfg
+*.secrets
+.env

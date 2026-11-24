@@ -37,20 +37,20 @@ Modeled in Cisco Packet Tracer, the topology implements high availability, loop-
 
 ## 🎯 Implementation Goals & Progress Tracker
 
-- [x] Hierarchical 3-tier physical cabling and port map schema
+- [/] **In Progress:** Hierarchical 3-tier physical cabling and port map schema *(core/distribution complete; access uplinks to SW-DIST-01 pending)*
 - [x] 802.1Q trunking with custom native VLAN isolation (VLAN 999)
-- [x] LACP Link Aggregation (`channel-group mode active`) on inter-switch uplinks
-- [/] **In Progress:** PVST+ Root Bridge deterministic election (Odd/Even primary split)
-- [/] **In Progress:** Inter-VLAN Routing via Distribution Layer SVIs & default gateways
-- [ ] Port Security enforcement (`sticky` MACs, max limit 2, violation shutdown)
-- [ ] Switch hardening (SSHv2, parking lot VLAN 666 for unused ports, BPDU Guard, PortFast)
+- [x] LACP Link Aggregation (`channel-group mode active`) on inter-switch uplinks (`Po1` core, `Po2` distribution)
+- [/] **In Progress:** Rapid-PVST+ Root Bridge deterministic election (Odd/Even primary split)
+- [ ] Inter-VLAN Routing via Distribution Layer SVIs with HSRP gateway redundancy
+- [/] **In Progress:** Port Security enforcement (`sticky` MACs, max limit 2, violation shutdown) on access edge ports
+- [/] **In Progress:** Switch hardening (SSHv2, parking lot VLAN 666 for unused ports, BPDU Guard, PortFast) *(core/distribution complete; access pending)*
 - [ ] Full topology testing (failover drills, TCN suppression, link degradation scenarios)
 
 ---
 
 ## 📐 Network Architecture & Protocol Design
 
-### 1. Spanning Tree Optimization (PVST+ / Rapid-PVST)
+### 1. Spanning Tree Optimization (Rapid-PVST+)
 * **Deterministic Root Bridge Tuning:** Avoids default election roulette by explicitly setting priorities:
   * `SW-CORE-01`: Primary root for Odd VLANs (`priority 4096`), Secondary for Even VLANs (`priority 8192`).
   * `SW-CORE-02`: Primary root for Even VLANs (`priority 4096`), Secondary for Odd VLANs (`priority 8192`).
@@ -69,7 +69,18 @@ To mitigate VLAN-hopping and double-tagging exploits, Native VLAN 1 is removed f
 | **20** | Engineering | `10.10.20.0/24` | `10.10.20.1` | Engineering Endpoints |
 | **30** | Corporate | `10.10.30.0/24` | `10.10.30.1` | General Staff & Workstations |
 | **666** | Parking_Lot | Unrouted | None | Disabled/Unused Port Quarantine |
-| **999** | Native_Trunk | Unrouted | None | 802.1Q Native Trunk Encapsulation |
+| **999** | Native_Null | Unrouted | None | 802.1Q Native Trunk Encapsulation |
+
+**Management Addressing (VLAN 10)**
+
+| Device | Model | Management IP |
+|:---|:---|:---|
+| SW-CORE-01 | Catalyst 3650-24PS | `10.10.10.1/24` |
+| SW-CORE-02 | Catalyst 3650-24PS | `10.10.10.2/24` |
+| SW-DIST-01 | Catalyst 3650-24PS | `10.10.10.11/24` |
+| SW-DIST-02 | Catalyst 3650-24PS | `10.10.10.12/24` |
+| SW-ACC-01 | Catalyst 2960-24TT | `10.10.10.21/24` |
+| SW-ACC-02 | Catalyst 2960-24TT | `10.10.10.22/24` |
 
 ### 4. Switch Hardening & Access Control
 * **Port Security:** Bound to host-facing ports:
@@ -82,7 +93,7 @@ To mitigate VLAN-hopping and double-tagging exploits, Native VLAN 1 is removed f
   ```
 * **Attack Surface Reduction:** All unused access ports mapped to `vlan 666` and issued `shutdown`.
 * **Administrative Security:**
-  * Console and VTY access encrypted (`transport input ssh`, local AAA user lookup).
+  * Console and VTY lines authenticate against the local user database (`login local`); VTY lines restricted to SSH only (`transport input ssh`).
   * RSA key pair generated at 2048 bits for SSHv2 enforcement.
   * Secrets protected with `service password-encryption` and `enable secret`.
 
@@ -117,9 +128,7 @@ show port-security address
 ├── .gitignore
 ├── README.md
 ├── topologies/
-│   ├── enterprise-switching-campus.pkt      <-- Packet Tracer lab file
-│   └── diagrams/
-│       └── campus-topology.png              <-- Topology diagram
+│   └── Enterprise-Campus-Switching-Lab.pkt  <-- Packet Tracer lab file
 ├── configs/
 │   ├── core/
 │   │   ├── SW-CORE-01.cfg
@@ -130,10 +139,9 @@ show port-security address
 │   └── access/
 │       ├── SW-ACC-01.cfg
 │       └── SW-ACC-02.cfg
-├── docs/
-│   ├── ip-schema.md
-│   └── verification-commands.md
 └── scripts/
-    └── Core-Switch-Configs.txt
+    └── Core-Switch-Configs.txt              <-- Reusable hardening baseline template
 
 ```
+
+> **Note:** Credentials in committed configs are replaced with `<REDACTED>` or `{INPUT_*}` placeholders. Never commit real secrets or hashes.
